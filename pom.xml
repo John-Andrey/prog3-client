@@ -77,6 +77,12 @@
                             <mainClass>com.progetto.client/client.MatteoMail</mainClass>
                         </configuration>
                     </execution>
+                    <execution>
+                        <id>andrei</id>
+                        <configuration>
+                            <mainClass>com.progetto.client/client.AndreiMail</mainClass>
+                        </configuration>
+                    </execution>
                 </executions>
             </plugin>
         </plugins>
