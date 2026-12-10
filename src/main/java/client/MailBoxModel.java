@@ -54,7 +54,8 @@ public class MailBoxModel {
                             new Alert(Alert.AlertType.INFORMATION, "Hai " + count + " nuove email").showAndWait();
                     }
                 });
-            } catch (Exception e) {
+            }
+            catch (Exception e) {
                 logger.warning("Refresh fallito per " + userEmail + ": " + e.getMessage());
                 Platform.runLater(() -> status.set("offline"));
             }
