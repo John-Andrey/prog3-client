@@ -77,11 +77,8 @@ public class Email implements Serializable {
 
     @Override
     public boolean equals(Object obj) {
-        Email s = (Email) obj;
-        if (obj != null && this.getClass() == obj.getClass()) {
-            return this.getID() == s.getID();
-        }
-        return false;
+        if (obj == null || this.getClass() != obj.getClass()) return false;
+        return this.getID() == ((Email) obj).getID();
     }
 
     public String toCsv() {

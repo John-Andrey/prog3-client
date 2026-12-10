@@ -1,23 +1,23 @@
 package client;
 
 import classes.Email;
-import classes.RefreshRequest;
-import classes.Request;
+import service.MailService;
 import javafx.application.Platform;
 import javafx.beans.property.SimpleStringProperty;
 import javafx.collections.FXCollections;
 import javafx.collections.ObservableList;
 import javafx.scene.control.Alert;
 
-import java.io.*;
-import java.net.Socket;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Timer;
 import java.util.TimerTask;
+import java.util.logging.Logger;
 import java.util.regex.Pattern;
 
 public class MailBoxModel {
+    private static final Logger logger = Logger.getLogger(MailBoxModel.class.getName());
+
     private final SimpleStringProperty mailText    = new SimpleStringProperty();
     private final SimpleStringProperty senders     = new SimpleStringProperty();
     private final SimpleStringProperty receivers   = new SimpleStringProperty();
@@ -27,12 +27,12 @@ public class MailBoxModel {
     private final String userEmail;
     private long lastID = -1;
     private final ObservableList<Email> received = FXCollections.observableArrayList();
+    private final MailService service = new MailService();
 
     public MailBoxModel(String userEmail) {
         this.userEmail = userEmail;
         this.email.set(userEmail);
         this.status.set("offline");
-        // Prima connessione dopo 20s, poi ogni 30s
         new Timer(true).schedule(new TimerTask() {
             @Override public void run() { refresh(); }
         }, 20_000, 30_000);
@@ -40,16 +40,12 @@ public class MailBoxModel {
 
     public void refresh() {
         Thread t = new Thread(() -> {
-            try (var socket = new Socket("127.0.0.1", 12394);
-                 var out = new ObjectOutputStream(socket.getOutputStream());
-                 var in  = new ObjectInputStream(socket.getInputStream())) {
-
-                out.writeObject(new Request("refresh", new Email(userEmail, lastID)));
-                var response = (RefreshRequest) in.readObject();
-
+            try {
+                var response = service.refresh(userEmail, lastID);
                 Platform.runLater(() -> {
-                    if (response.getLastID() > lastID) {
-                        lastID = response.getLastID();
+                    status.set("online");
+                    if (response.getMaxNewEmailID() > lastID) {
+                        lastID = response.getMaxNewEmailID();
                         received.addAll(0, response.getEmailList());
                         var count = response.getLastRead();
                         if (count == 1)
@@ -58,8 +54,8 @@ public class MailBoxModel {
                             new Alert(Alert.AlertType.INFORMATION, "Hai " + count + " nuove email").showAndWait();
                     }
                 });
-
-            } catch (IOException | ClassNotFoundException e) {
+            } catch (Exception e) {
+                logger.warning("Refresh fallito per " + userEmail + ": " + e.getMessage());
                 Platform.runLater(() -> status.set("offline"));
             }
         });
@@ -91,27 +87,21 @@ public class MailBoxModel {
             return;
         }
 
-        // Sostituisce le virgole con § per non rompere il formato CSV
         var emailToSend = new Email(recipientArray, userEmail, lastID, "0",
                 mailText.get().replace(",", " §"),
                 mailTitle.get().replace(",", " §"));
 
         Thread t = new Thread(() -> {
-            try (var socket = new Socket("127.0.0.1", 12394);
-                 var out = new ObjectOutputStream(socket.getOutputStream());
-                 var in  = new ObjectInputStream(socket.getInputStream())) {
-
-                out.writeObject(new Request("send", emailToSend));
-                var response = (Request) in.readObject();
-
+            try {
+                var response = service.send(emailToSend);
                 Platform.runLater(() -> {
                     if (response.getMethod().equals("fail"))
                         new Alert(Alert.AlertType.WARNING, "Uno o più destinatari non esistono").showAndWait();
                     else
                         new Alert(Alert.AlertType.INFORMATION, "Email spedita con successo!").showAndWait();
                 });
-
-            } catch (IOException | ClassNotFoundException e) {
+            } catch (Exception e) {
+                logger.severe("Errore di rete durante l'invio: " + e.getMessage());
                 Platform.runLater(() -> {
                     status.set("offline");
                     new Alert(Alert.AlertType.ERROR, "Server non disponibile, riprovare più tardi").showAndWait();
@@ -128,17 +118,12 @@ public class MailBoxModel {
                 .findFirst()
                 .ifPresent(target -> {
                     Thread t = new Thread(() -> {
-                        try (var socket = new Socket("127.0.0.1", 12394);
-                             var out = new ObjectOutputStream(socket.getOutputStream());
-                             var in  = new ObjectInputStream(socket.getInputStream())) {
-
-                            out.writeObject(new Request("delete", userEmail, target));
-                            var response = (Request) in.readObject();
-
+                        try {
+                            var response = service.delete(userEmail, target);
                             if (response.getMethod().equals("success"))
                                 Platform.runLater(() -> received.remove(target));
-
-                        } catch (IOException | ClassNotFoundException e) {
+                        } catch (Exception e) {
+                            logger.severe("Errore di rete durante l'eliminazione: " + e.getMessage());
                             Platform.runLater(() -> {
                                 status.set("offline");
                                 new Alert(Alert.AlertType.ERROR, "Server non disponibile, riprovare più tardi").showAndWait();
@@ -184,7 +169,6 @@ public class MailBoxModel {
         });
     }
 
-    // Proprietà esposte per il binding nei controller
     public SimpleStringProperty mailTitleProperty()     { return mailTitle; }
     public SimpleStringProperty mailTextProperty()      { return mailText; }
     public SimpleStringProperty receiversTextProperty() { return receivers; }

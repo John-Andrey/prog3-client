@@ -4,18 +4,18 @@ import java.io.Serializable;
 import java.util.ArrayList;
 
 public class RefreshRequest implements Serializable {
-    private final long lastID;
+    private final long maxNewEmailID;
     private final ArrayList<Email> emailList;
     private final long lastReadId;
 
-    public RefreshRequest(long lastID, ArrayList<Email> emailList, long lastReadId) {
-        this.lastID = lastID;
+    public RefreshRequest(long maxNewEmailID, ArrayList<Email> emailList, long lastReadId) {
+        this.maxNewEmailID = maxNewEmailID;
         this.emailList = emailList;
         this.lastReadId = lastReadId;
     }
 
-    public long getLastID() {
-        return lastID;
+    public long getMaxNewEmailID() {
+        return maxNewEmailID;
     }
 
     public ArrayList<Email> getEmailList() {

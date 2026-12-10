@@ -1,9 +1,7 @@
-module com.progetto.client {
+open module com.progetto.client {
     requires javafx.controls;
     requires javafx.fxml;
-
-    opens client to javafx.fxml;
-    opens classes to javafx.fxml;
+    requires java.logging;
 
     exports client;
     exports classes;
